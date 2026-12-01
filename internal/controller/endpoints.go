@@ -9,11 +9,11 @@ import (
 	"github.com/labstack/echo/v5"
 )
 
-func (ctrl *LinkController) Livez(c *echo.Context) error {
+func (ctrl LinkController) Livez(c *echo.Context) error {
 	return c.NoContent(http.StatusOK)
 }
 
-func (ctrl *LinkController) Readyz(c *echo.Context) error {
+func (ctrl LinkController) Readyz(c *echo.Context) error {
 	ctx, span := ctrl.tracer.Start(c.Request().Context(), "controller.links.readyz")
 	defer span.End()
 	span.AddEvent("controller.links.readyz.request_received")
@@ -30,7 +30,7 @@ func (ctrl *LinkController) Readyz(c *echo.Context) error {
 	return c.JSON(code, r)
 }
 
-func (ctrl *LinkController) Create(c *echo.Context) error {
+func (ctrl LinkController) Create(c *echo.Context) error {
 	ctx, span := ctrl.tracer.Start(c.Request().Context(), "controller.links.create")
 	defer span.End()
 	span.AddEvent("controller.links.create.request_received")
@@ -67,7 +67,7 @@ func (ctrl *LinkController) Create(c *echo.Context) error {
 	return c.JSON(http.StatusCreated, link)
 }
 
-func (ctrl *LinkController) Redirect(c *echo.Context) error {
+func (ctrl LinkController) Redirect(c *echo.Context) error {
 	ctx, span := ctrl.tracer.Start(c.Request().Context(), "controller.links.redirect")
 	defer span.End()
 	span.AddEvent("controller.links.redirect.request_received")

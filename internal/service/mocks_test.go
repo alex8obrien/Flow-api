@@ -56,16 +56,16 @@ func NewMockRepositoryError() MockRepositoryError {
 }
 
 // FindByShortCode implements [service.LinkRepository].
-func (m MockRepositoryError) FindByShortCode(_ context.Context, shortCode string) (*domain.Link, error) {
+func (m MockRepositoryError) FindByShortCode(_ context.Context, _ string) (*domain.Link, error) {
 	return nil, errors.New("failed to read from database")
 }
 
 // Insert implements [service.LinkRepository].
-func (m MockRepositoryError) Insert(_ context.Context, link *domain.Link) (*domain.Link, error) {
+func (m MockRepositoryError) Insert(_ context.Context, _ *domain.Link) (*domain.Link, error) {
 	return nil, errors.New("failed to insert into database")
 }
 
 // Ping implements [service.LinkRepository].
-func (m MockRepositoryError) Ping(ctx context.Context) error {
+func (m MockRepositoryError) Ping(_ context.Context) error {
 	return errors.New("failed to ping database")
 }
