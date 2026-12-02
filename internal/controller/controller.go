@@ -1,18 +1,17 @@
 package controller
 
 import (
-	"github.com/alex8obrien/flow/internal/telemetry"
-
 	"github.com/labstack/echo/v5"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type LinkController struct {
 	srv      LinkService
-	tracer   telemetry.Tracer
+	tracer   trace.Tracer
 	authware echo.MiddlewareFunc
 }
 
-func NewController(srv LinkService, tracer telemetry.Tracer, authware echo.MiddlewareFunc) LinkController {
+func NewController(srv LinkService, tracer trace.Tracer, authware echo.MiddlewareFunc) LinkController {
 	return LinkController{srv: srv, tracer: tracer, authware: authware}
 }
 

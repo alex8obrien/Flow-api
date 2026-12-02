@@ -6,24 +6,29 @@ import (
 	"uuid"
 
 	"github.com/alex8obrien/flow/internal/domain"
-	"github.com/alex8obrien/flow/internal/telemetry"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type LinkRepository struct {
 	db     DB
-	tracer telemetry.Tracer
+	tracer trace.Tracer
 }
 
 const pingTimeout = 2 * time.Second
 
-func NewLinkRepository(db DB, tracer telemetry.Tracer) LinkRepository {
+func NewLinkRepository(db DB, tracer trace.Tracer) LinkRepository {
 	return LinkRepository{db: db, tracer: tracer}
 }
 
 func (r LinkRepository) Ping(ctx context.Context) error {
 	ctx, span := r.tracer.Start(ctx, "db.links.ping",
-		telemetry.String("db.system", "postgresql"),
-		telemetry.String("db.operation", "PING"),
+		trace.WithAttributes(
+			attribute.String("db.system", "postgresql"),
+			attribute.String("db.operation", "PING"),
+		),
 	)
 	defer span.End()
 	span.AddEvent("db.links.ping.query_start")
@@ -35,11 +40,11 @@ func (r LinkRepository) Ping(ctx context.Context) error {
 	if err != nil {
 		span.RecordError(err)
 		span.AddEvent("db.links.ping.query_failed")
-		span.SetStatus(telemetry.StatusError, "ping failed")
+		span.SetStatus(codes.Error, "ping failed")
 		return err
 	}
 
-	span.SetStatus(telemetry.StatusSuccess, "ping completed")
+	span.SetStatus(codes.Ok, "ping completed")
 	span.AddEvent("db.links.ping.query_completed")
 
 	return nil
@@ -47,9 +52,11 @@ func (r LinkRepository) Ping(ctx context.Context) error {
 
 func (r LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain.Link, error) {
 	ctx, span := r.tracer.Start(ctx, "db.links.insert_link",
-		telemetry.String("db.system", "postgresql"),
-		telemetry.String("db.operation", "INSERT"),
-		telemetry.String("db.sql.table", "links"),
+		trace.WithAttributes(
+			attribute.String("db.system", "postgresql"),
+			attribute.String("db.operation", "INSERT"),
+			attribute.String("db.sql.table", "links"),
+		),
 	)
 	defer span.End()
 	span.AddEvent("db.links.insert_link.query_start")
@@ -63,7 +70,7 @@ func (r LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain.
 	if err != nil {
 		span.RecordError(err)
 		span.AddEvent("db.links.insert_link.query_failed")
-		span.SetStatus(telemetry.StatusError, "insert query failed")
+		span.SetStatus(codes.Error, "insert query failed")
 		return nil, err
 	}
 
@@ -72,8 +79,8 @@ func (r LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain.
 	link.Clicks = clicks
 	link.CreatedAt = createdAt
 
-	span.SetAttributes(telemetry.String("link.id", link.ID.String()))
-	span.SetStatus(telemetry.StatusSuccess, "insert completed")
+	span.SetAttributes(attribute.String("link.id", link.ID.String()))
+	span.SetStatus(codes.Ok, "insert completed")
 	span.AddEvent("db.links.insert_link.query_completed")
 
 	return link, nil
@@ -81,10 +88,12 @@ func (r LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain.
 
 func (r LinkRepository) FindByShortCode(ctx context.Context, shortCode string) (*domain.Link, error) {
 	ctx, span := r.tracer.Start(ctx, "db.links.find_link",
-		telemetry.String("db.system", "postgresql"),
-		telemetry.String("db.operation", "SELECT"),
-		telemetry.String("db.sql.table", "links"),
-		telemetry.String("db.links.short_code", shortCode),
+		trace.WithAttributes(
+			attribute.String("db.system", "postgresql"),
+			attribute.String("db.operation", "SELECT"),
+			attribute.String("db.sql.table", "links"),
+			attribute.String("db.links.short_code", shortCode),
+		),
 	)
 	defer span.End()
 	span.AddEvent("db.links.find_link.query_start")
@@ -100,12 +109,12 @@ func (r LinkRepository) FindByShortCode(ctx context.Context, shortCode string) (
 	if err != nil {
 		span.RecordError(err)
 		span.AddEvent("db.links.find_link.query_failed")
-		span.SetStatus(telemetry.StatusError, "insert query failed")
+		span.SetStatus(codes.Error, "insert query failed")
 		return nil, err
 	}
 
-	span.SetAttributes(telemetry.String("link.id", id.String()))
-	span.SetStatus(telemetry.StatusSuccess, "find link completed")
+	span.SetAttributes(attribute.String("link.id", id.String()))
+	span.SetStatus(codes.Ok, "find link completed")
 	span.AddEvent("db.links.find_link.query_completed")
 
 	return &domain.Link{ID: id, DestinationURL: destinationURL}, nil

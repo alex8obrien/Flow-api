@@ -4,9 +4,10 @@ import (
 	"net/http"
 
 	"github.com/alex8obrien/flow/internal/domain"
-	"github.com/alex8obrien/flow/internal/telemetry"
 
 	"github.com/labstack/echo/v5"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 func (ctrl LinkController) Livez(c *echo.Context) error {
@@ -38,7 +39,7 @@ func (ctrl LinkController) Create(c *echo.Context) error {
 	var dto CreateLinkDTO
 	if err := c.Bind(&dto); err != nil {
 		span.RecordError(err)
-		span.SetStatus(telemetry.StatusError, "bind failed")
+		span.SetStatus(codes.Error, "bind failed")
 		span.AddEvent("controller.links.create.bind_failed")
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
@@ -47,7 +48,7 @@ func (ctrl LinkController) Create(c *echo.Context) error {
 
 	if err := c.Validate(&dto); err != nil {
 		span.RecordError(err)
-		span.SetStatus(telemetry.StatusError, "validate failed")
+		span.SetStatus(codes.Error, "validate failed")
 		span.AddEvent("controller.links.create.validate_failed")
 		return err
 	}
@@ -56,13 +57,13 @@ func (ctrl LinkController) Create(c *echo.Context) error {
 	link, err := ctrl.srv.Create(ctx, dto.DestinationURL, dto.DisplayName, dto.Description)
 	if err != nil {
 		span.RecordError(err)
-		span.SetStatus(telemetry.StatusError, "create failed")
+		span.SetStatus(codes.Error, "create failed")
 		span.AddEvent("controller.links.create.create_failed")
 		return err
 	}
 
-	span.SetAttributes(telemetry.String("link.id", link.ID.String()))
-	span.SetStatus(telemetry.StatusSuccess, "link created")
+	span.SetAttributes(attribute.String("link.id", link.ID.String()))
+	span.SetStatus(codes.Ok, "link created")
 	span.AddEvent("controller.links.create.completed")
 	return c.JSON(http.StatusCreated, link)
 }
@@ -76,12 +77,12 @@ func (ctrl LinkController) Redirect(c *echo.Context) error {
 	link, err := ctrl.srv.Redirect(ctx, id)
 	if err != nil {
 		span.RecordError(err)
-		span.SetStatus(telemetry.StatusError, "redirect failed")
+		span.SetStatus(codes.Error, "redirect failed")
 		span.AddEvent("controller.links.redirect.redirect_failed")
 		return err
 	}
 
-	span.SetStatus(telemetry.StatusSuccess, "redirect started")
+	span.SetStatus(codes.Ok, "redirect started")
 	span.AddEvent("controller.links.redirect.completed")
 	return c.Redirect(http.StatusMovedPermanently, link.String())
 }

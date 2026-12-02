@@ -9,12 +9,12 @@ import (
 
 	"github.com/alex8obrien/flow/internal/domain"
 	"github.com/alex8obrien/flow/internal/repository"
-	"github.com/alex8obrien/flow/internal/test/telemetry"
 	"github.com/alex8obrien/flow/internal/util"
 
 	"github.com/pashagolub/pgxmock/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 var Pool pgxmock.PgxPoolIface
@@ -40,7 +40,7 @@ func TestInsert(t *testing.T) {
 		WithArgs(shortCode, "https://google.com", "Google", "").
 		WillReturnRows(pgxmock.NewRows([]string{"id", "clicks", "created_at"}).AddRow(expectedID, 0, time.Now()))
 
-	repo := repository.NewLinkRepository(Pool, telemetry.NewTracer())
+	repo := repository.NewLinkRepository(Pool, noop.NewTracerProvider().Tracer("repository_test"))
 	link, err := repo.Insert(t.Context(), &domain.Link{
 		ShortCode:      shortCode,
 		DestinationURL: "https://google.com",
@@ -65,7 +65,7 @@ func TestInsert_ContextCancelled(t *testing.T) {
 		WithArgs(shortCode, "https://google.com", "Google", "").
 		WillReturnError(context.Canceled)
 
-	repo := repository.NewLinkRepository(Pool, telemetry.NewTracer())
+	repo := repository.NewLinkRepository(Pool, noop.NewTracerProvider().Tracer("repository_test"))
 	link, err := repo.Insert(ctx, &domain.Link{
 		ShortCode:      shortCode,
 		DestinationURL: "https://google.com",

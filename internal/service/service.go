@@ -6,15 +6,18 @@ import (
 	"net/url"
 
 	"github.com/alex8obrien/flow/internal/domain"
-	"github.com/alex8obrien/flow/internal/telemetry"
+
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 type LinkService struct {
 	repo   LinkRepository
-	tracer telemetry.Tracer
+	tracer trace.Tracer
 }
 
-func NewLinkService(repo LinkRepository, tracer telemetry.Tracer) LinkService {
+func NewLinkService(repo LinkRepository, tracer trace.Tracer) LinkService {
 	return LinkService{repo: repo, tracer: tracer}
 }
 
@@ -36,9 +39,9 @@ func (srv LinkService) Health(ctx context.Context) *domain.Readyz {
 	}
 
 	if r.Overall() == domain.OK {
-		span.SetStatus(telemetry.StatusSuccess, "health check succeeded")
+		span.SetStatus(codes.Ok, "health check succeeded")
 	} else {
-		span.SetStatus(telemetry.StatusError, "health check failed")
+		span.SetStatus(codes.Error, "health check failed")
 	}
 
 	span.AddEvent("service.links.health.completed")
@@ -58,7 +61,7 @@ func (srv LinkService) Create(
 	if err != nil {
 		span.AddEvent("service.links.create.validation_failed")
 		span.RecordError(err)
-		span.SetStatus(telemetry.StatusError, err.Error())
+		span.SetStatus(codes.Error, err.Error())
 		return nil, err
 	}
 
@@ -66,12 +69,12 @@ func (srv LinkService) Create(
 	if err != nil {
 		span.RecordError(err)
 		span.AddEvent("service.links.create.repository_insert_failed")
-		span.SetStatus(telemetry.StatusError, "repository insert failed")
+		span.SetStatus(codes.Error, "repository insert failed")
 		return nil, err
 	}
 
-	span.SetAttributes(telemetry.String("link.id", link.ID.String()))
-	span.SetStatus(telemetry.StatusSuccess, "link created")
+	span.SetAttributes(attribute.String("link.id", link.ID.String()))
+	span.SetStatus(codes.Ok, "link created")
 	span.AddEvent("service.links.create.completed")
 	return link, nil
 }
@@ -82,7 +85,7 @@ func (srv LinkService) Redirect(ctx context.Context, shortCode string) (*url.URL
 	span.AddEvent("service.links.redirect.request_received")
 
 	if len(shortCode) != domain.ShortCodeMaximumLength {
-		span.SetStatus(telemetry.StatusError, "invalid id length")
+		span.SetStatus(codes.Error, "invalid id length")
 		span.AddEvent("service.links.redirect.invalid_id")
 		return nil, errors.New("invalid id")
 	}
@@ -91,7 +94,7 @@ func (srv LinkService) Redirect(ctx context.Context, shortCode string) (*url.URL
 	if err != nil {
 		span.RecordError(err)
 		span.AddEvent("service.links.redirect.repository_find_failed")
-		span.SetStatus(telemetry.StatusError, "repository find failed")
+		span.SetStatus(codes.Error, "repository find failed")
 		return nil, err
 	}
 
@@ -101,8 +104,8 @@ func (srv LinkService) Redirect(ctx context.Context, shortCode string) (*url.URL
 		return nil, err
 	}
 
-	span.SetAttributes(telemetry.String("link.id", link.ID.String()))
-	span.SetStatus(telemetry.StatusSuccess, "link created")
+	span.SetAttributes(attribute.String("link.id", link.ID.String()))
+	span.SetStatus(codes.Ok, "link created")
 	span.AddEvent("service.links.create.completed")
 	return url, nil
 }

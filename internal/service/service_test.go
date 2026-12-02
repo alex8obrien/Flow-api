@@ -5,18 +5,19 @@ import (
 	"testing"
 
 	"github.com/alex8obrien/flow/internal/service"
-	"github.com/alex8obrien/flow/internal/test/telemetry"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 var srv service.LinkService
 var srvErr service.LinkService
 
 func TestMain(m *testing.M) {
-	srv = service.NewLinkService(NewMockRepository(), telemetry.NewTracer())
-	srvErr = service.NewLinkService(NewMockRepositoryError(), telemetry.NewTracer())
+	tracer := noop.NewTracerProvider().Tracer("service_test")
+	srv = service.NewLinkService(NewMockRepository(), tracer)
+	srvErr = service.NewLinkService(NewMockRepositoryError(), tracer)
 	os.Exit(m.Run())
 }
 

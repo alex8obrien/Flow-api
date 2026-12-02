@@ -11,11 +11,11 @@ import (
 	"github.com/alex8obrien/flow/internal/controller"
 	"github.com/alex8obrien/flow/internal/domain"
 	"github.com/alex8obrien/flow/internal/server"
-	"github.com/alex8obrien/flow/internal/test/telemetry"
 
 	"github.com/labstack/echo/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/trace/noop"
 )
 
 var e *echo.Echo
@@ -23,7 +23,8 @@ var e *echo.Echo
 func TestMain(m *testing.M) {
 	e = echo.New()
 	e.Validator = server.NewCustomValidator()
-	controller := controller.NewController(NewMockService(), telemetry.NewTracer(), testAuthMiddleware)
+	tracer := noop.NewTracerProvider().Tracer("controller_test")
+	controller := controller.NewController(NewMockService(), tracer, testAuthMiddleware)
 	controller.Routes(e)
 	os.Exit(m.Run())
 }
@@ -41,7 +42,7 @@ func newReadyzTestEcho(readyz *domain.Readyz) *echo.Echo {
 	testEcho := echo.New()
 	controller.NewController(
 		MockService{readyz: readyz},
-		telemetry.NewTracer(),
+		noop.NewTracerProvider().Tracer("controller_test"),
 		testAuthMiddleware,
 	).Routes(testEcho)
 	return testEcho
