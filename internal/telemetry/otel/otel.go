@@ -1,57 +1,47 @@
 package otel
 
 import (
-	"github.com/alex8obrien/flow/internal/telemetry"
+	"context"
 
-	echootel "github.com/labstack/echo-otel/v5"
-	"github.com/labstack/echo/v5"
-	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
+	"github.com/alex8obrien/flow/internal/telemetry/trace"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/propagation"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	oteltrace "go.opentelemetry.io/otel/trace"
 )
 
-func InitialiseOtel(applicationName string) (*TraceConfig, error) {
-	// Initialise tracer provider
-	tp, err := initTracer()
-	if err != nil {
-		return nil, err
-	}
-
-	return &TraceConfig{
-		ApplicationName: applicationName,
-		Tp:              tp,
-	}, nil
+type Config struct {
+	ApplicationName string
+	TracerProvider  *sdktrace.TracerProvider
+	Propagator      propagation.TextMapPropagator
 }
 
-func Middleware(cfg *TraceConfig) echo.MiddlewareFunc {
-	// Return middleware or error
-	return echootel.NewMiddlewareWithConfig(echootel.Config{
-		ServerName:     cfg.ApplicationName,
-		TracerProvider: cfg.Tp,
-	})
+func Initialise(
+	appName string,
+	traceExporter sdktrace.SpanExporter,
+) Config {
+	// Create tracer provider
+	tp := trace.NewProvider(traceExporter)
+	propagator := propagation.NewCompositeTextMapPropagator(
+		propagation.TraceContext{},
+		propagation.Baggage{},
+	)
+
+	otel.SetTracerProvider(tp)
+	otel.SetTextMapPropagator(propagator)
+
+	return Config{
+		ApplicationName: appName,
+		TracerProvider:  tp,
+		Propagator:      propagator,
+	}
 }
 
-func toOTelAttributes(attrs []telemetry.Attribute) []attribute.KeyValue {
-	if len(attrs) == 0 {
-		return nil
-	}
-
-	otelAttrs := make([]attribute.KeyValue, 0, len(attrs))
-	for _, a := range attrs {
-		otelAttrs = append(otelAttrs, attribute.String(a.Key, a.Value))
-	}
-
-	return otelAttrs
+func (cfg Config) Tracer(name string) oteltrace.Tracer {
+	return cfg.TracerProvider.Tracer(name)
 }
 
-func toOTelStatusCode(status telemetry.Status) codes.Code {
-	switch status {
-	case telemetry.StatusSuccess:
-		return codes.Ok
-	case telemetry.StatusError:
-		return codes.Error
-	case telemetry.StatusUnset:
-		return codes.Unset
-	default:
-		return codes.Unset
-	}
+func (cfg Config) Shutdown(ctx context.Context) error {
+	return cfg.TracerProvider.Shutdown(ctx)
 }

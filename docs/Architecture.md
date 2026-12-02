@@ -14,7 +14,9 @@
   - `repository`: User & mock repository implementations.
   - `server`: Web server configuration.
   - `service`: Main business logic processing code.
-  - `telemetry`: Definitions and interfaces for logs, traces and metrics.
-    - `otel`: Open Telemetry implementation.
+  - `telemetry`: OpenTelemetry SDK setup, separated by signal.
+    - `trace`: Trace provider and OTLP trace exporter construction.
+    - `metrics`: Metric provider construction.
+    - `otel`: Application-wide provider lifecycle, propagation, and Echo middleware.
   - `test`: Shared mock implementations for unit tests.
   - `util`: Shared project utilities.

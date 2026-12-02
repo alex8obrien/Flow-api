@@ -18,6 +18,7 @@ import (
 	"github.com/alex8obrien/flow/internal/server"
 	"github.com/alex8obrien/flow/internal/service"
 	"github.com/alex8obrien/flow/internal/telemetry/otel"
+	"github.com/alex8obrien/flow/internal/telemetry/trace"
 )
 
 const timeout = 5 * time.Second
@@ -42,11 +43,14 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
-	// Setup Otel
-	otelCfg, err := otel.InitialiseOtel(os.Getenv(environment.ApplicationName))
+	// Create OTEL Exporters
+	tExp, err := trace.NewHTTPExporter(ctx, "")
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to create trace exporter: %w", err)
 	}
+
+	// Setup OTEL Providers
+	otelCfg := otel.Initialise(os.Getenv(environment.ApplicationName), tExp)
 	defer func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
@@ -66,9 +70,6 @@ func run() error {
 	defer pool.Close()
 
 	// Setup application controler and server configuration
-	linkRepoTracer := otelCfg.NewTracer("link-repository")
-	linkServiceTracer := otelCfg.NewTracer("link-service")
-	linkControllerTracer := otelCfg.NewTracer("link-controller")
 	verifier, err := auth.NewRemoteVerifier(ctx, auth.RemoteConfig{
 		IssuerURL:     os.Getenv(environment.JwtIssuerURL),
 		JwksURL:       os.Getenv(environment.JwksURL),
@@ -78,15 +79,17 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("failed to configure authentication: %w", err)
 	}
-	r := repository.NewLinkRepository(pool, linkRepoTracer)
-	s := service.NewLinkService(r, linkServiceTracer)
-	c := controller.NewController(s, linkControllerTracer, server.AuthMiddleware(verifier))
+	r := repository.NewLinkRepository(pool, otelCfg.Tracer("link-repository"))
+	s := service.NewLinkService(r, otelCfg.Tracer("link-service"))
+	c := controller.NewController(s, otelCfg.Tracer("link-controller"), server.AuthMiddleware(verifier))
 	srv := server.Config{
-		OtelMiddleware: otel.Middleware(otelCfg),
-		Address:        os.Getenv(environment.Address),
-		Origins:        []string{os.Getenv(environment.AllowOrigins)},
-		CertPath:       os.Getenv(environment.CertFile),
-		KeyPath:        os.Getenv(environment.KeyFile),
+		OtelMiddleware: server.TelemetryMiddleware(
+			server.NewEchoOtelConfig(otelCfg.ApplicationName, otelCfg.TracerProvider, otelCfg.Propagator),
+		),
+		Address:  os.Getenv(environment.Address),
+		Origins:  []string{os.Getenv(environment.AllowOrigins)},
+		CertPath: os.Getenv(environment.CertFile),
+		KeyPath:  os.Getenv(environment.KeyFile),
 	}
 
 	// Create Echo server, define routes and start
