@@ -41,7 +41,7 @@ func testAuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
 func newReadyzTestEcho(readyz *domain.Readyz) *echo.Echo {
 	testEcho := echo.New()
 	controller.NewController(
-		MockService{readyz: readyz},
+		&MockService{readyz: readyz},
 		noop.NewTracerProvider().Tracer("controller_test"),
 		testAuthMiddleware,
 	).Routes(testEcho)
@@ -153,6 +153,19 @@ func TestCreateEndpoint_NullDescription(t *testing.T) {
 
 func TestCreateEndpoint_UnprocessableDestinationURL(t *testing.T) {
 	jsonBody := []byte(`{"destination_url": "https://", "display_name": "Example"}`)
+	body := bytes.NewReader(jsonBody)
+	req := httptest.NewRequest(http.MethodPost, "/links", body)
+	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+	req.Header.Set(echo.HeaderAuthorization, "Bearer test-token")
+	rec := httptest.NewRecorder()
+	e.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+	assert.NotEmpty(t, rec.Body)
+}
+
+func TestCreateEndpoint_UnprocessableMissingName(t *testing.T) {
+	jsonBody := []byte(`{"destination_url": "https://example.com"}`)
 	body := bytes.NewReader(jsonBody)
 	req := httptest.NewRequest(http.MethodPost, "/links", body)
 	req.Header.Set(echo.HeaderContentType, echo.MIMEApplicationJSON)

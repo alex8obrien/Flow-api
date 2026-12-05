@@ -14,17 +14,17 @@ type MockService struct {
 	readyz *domain.Readyz
 }
 
-func NewMockService() MockService {
+func NewMockService() *MockService {
 	r := domain.NewReadyz()
 	r.DBChecked()
-	return MockService{readyz: r}
+	return &MockService{readyz: r}
 }
 
-func (srv MockService) Health(_ context.Context) *domain.Readyz {
+func (srv *MockService) Health(_ context.Context) *domain.Readyz {
 	return srv.readyz
 }
 
-func (srv MockService) Create(
+func (srv *MockService) Create(
 	_ context.Context,
 	_, _, _ string,
 ) (*domain.Link, error) {
@@ -38,6 +38,6 @@ func (srv MockService) Create(
 	}, nil
 }
 
-func (srv MockService) Redirect(_ context.Context, _ string) (*url.URL, error) {
+func (srv *MockService) Redirect(_ context.Context, _ string) (*url.URL, error) {
 	return url.Parse("https://example.com")
 }

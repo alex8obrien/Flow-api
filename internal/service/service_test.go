@@ -11,8 +11,8 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 )
 
-var srv service.LinkService
-var srvErr service.LinkService
+var srv *service.LinkService
+var srvErr *service.LinkService
 
 func TestMain(m *testing.M) {
 	tracer := noop.NewTracerProvider().Tracer("service_test")

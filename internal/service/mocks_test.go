@@ -16,12 +16,12 @@ type MockRepository struct {
 type MockRepositoryError struct {
 }
 
-func NewMockRepository() MockRepository {
-	return MockRepository{}
+func NewMockRepository() *MockRepository {
+	return &MockRepository{}
 }
 
 // FindByShortCode implements [service.LinkRepository].
-func (m MockRepository) FindByShortCode(_ context.Context, shortCode string) (*domain.Link, error) {
+func (m *MockRepository) FindByShortCode(_ context.Context, shortCode string) (*domain.Link, error) {
 	return &domain.Link{
 		ID:             uuid.NewV7(),
 		ShortCode:      shortCode,
@@ -34,7 +34,7 @@ func (m MockRepository) FindByShortCode(_ context.Context, shortCode string) (*d
 }
 
 // Insert implements [service.LinkRepository].
-func (m MockRepository) Insert(_ context.Context, link *domain.Link) (*domain.Link, error) {
+func (m *MockRepository) Insert(_ context.Context, link *domain.Link) (*domain.Link, error) {
 	return &domain.Link{
 		ID:             uuid.NewV7(),
 		ShortCode:      util.RandomShortCode(),
@@ -47,25 +47,25 @@ func (m MockRepository) Insert(_ context.Context, link *domain.Link) (*domain.Li
 }
 
 // Ping implements [service.LinkRepository].
-func (m MockRepository) Ping(_ context.Context) error {
+func (m *MockRepository) Ping(_ context.Context) error {
 	return nil
 }
 
-func NewMockRepositoryError() MockRepositoryError {
-	return MockRepositoryError{}
+func NewMockRepositoryError() *MockRepositoryError {
+	return &MockRepositoryError{}
 }
 
 // FindByShortCode implements [service.LinkRepository].
-func (m MockRepositoryError) FindByShortCode(_ context.Context, _ string) (*domain.Link, error) {
+func (m *MockRepositoryError) FindByShortCode(_ context.Context, _ string) (*domain.Link, error) {
 	return nil, errors.New("failed to read from database")
 }
 
 // Insert implements [service.LinkRepository].
-func (m MockRepositoryError) Insert(_ context.Context, _ *domain.Link) (*domain.Link, error) {
+func (m *MockRepositoryError) Insert(_ context.Context, _ *domain.Link) (*domain.Link, error) {
 	return nil, errors.New("failed to insert into database")
 }
 
 // Ping implements [service.LinkRepository].
-func (m MockRepositoryError) Ping(_ context.Context) error {
+func (m *MockRepositoryError) Ping(_ context.Context) error {
 	return errors.New("failed to ping database")
 }

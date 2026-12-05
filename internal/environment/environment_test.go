@@ -24,6 +24,7 @@ var requiredEnvironmentKeys = []string{
 	environment.JwksURL,
 	environment.JwtSigningMethod,
 	environment.JwtAudience,
+	environment.OtlpEndpoint,
 }
 
 func createEnvFile(t *testing.T, omit string) string {
@@ -39,6 +40,7 @@ func createEnvFile(t *testing.T, omit string) string {
 		environment.JwksURL:          "https://auth.example.com/.well-known/jwks.json",
 		environment.JwtSigningMethod: "RS256",
 		environment.JwtAudience:      "https://api.example.com",
+		environment.OtlpEndpoint:     "https://grafana.example.com",
 	}
 
 	// Loop through values and write to file
@@ -70,6 +72,7 @@ func TestInitEnv_LoadsCompleteFile(t *testing.T) {
 	assert.Equal(t, "https://auth.example.com/.well-known/jwks.json", environment.GetEnv(environment.JwksURL))
 	assert.Equal(t, "RS256", environment.GetEnv(environment.JwtSigningMethod))
 	assert.Equal(t, "https://api.example.com", environment.GetEnv(environment.JwtAudience))
+	assert.Equal(t, "https://grafana.example.com", environment.GetEnv(environment.OtlpEndpoint))
 }
 
 func TestInitEnv_MissingVariables(t *testing.T) {

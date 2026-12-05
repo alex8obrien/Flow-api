@@ -17,12 +17,12 @@ type LinkService struct {
 	tracer trace.Tracer
 }
 
-func NewLinkService(repo LinkRepository, tracer trace.Tracer) LinkService {
-	return LinkService{repo: repo, tracer: tracer}
+func NewLinkService(repo LinkRepository, tracer trace.Tracer) *LinkService {
+	return &LinkService{repo: repo, tracer: tracer}
 }
 
-func (srv LinkService) Health(ctx context.Context) *domain.Readyz {
-	ctx, span := srv.tracer.Start(ctx, "service.links.health")
+func (srv *LinkService) Health(ctx context.Context) *domain.Readyz {
+	ctx, span := srv.tracer.Start(ctx, "service.links.health", trace.WithSpanKind(trace.SpanKindInternal))
 	defer span.End()
 	span.AddEvent("service.links.health.request_received")
 
@@ -48,11 +48,11 @@ func (srv LinkService) Health(ctx context.Context) *domain.Readyz {
 	return r
 }
 
-func (srv LinkService) Create(
+func (srv *LinkService) Create(
 	ctx context.Context,
 	destinationURL, displayName, description string,
 ) (*domain.Link, error) {
-	ctx, span := srv.tracer.Start(ctx, "service.links.create")
+	ctx, span := srv.tracer.Start(ctx, "service.links.create", trace.WithSpanKind(trace.SpanKindInternal))
 	defer span.End()
 	span.AddEvent("service.links.create.request_received")
 
@@ -79,8 +79,8 @@ func (srv LinkService) Create(
 	return link, nil
 }
 
-func (srv LinkService) Redirect(ctx context.Context, shortCode string) (*url.URL, error) {
-	ctx, span := srv.tracer.Start(ctx, "service.links.redirect")
+func (srv *LinkService) Redirect(ctx context.Context, shortCode string) (*url.URL, error) {
+	ctx, span := srv.tracer.Start(ctx, "service.links.redirect", trace.WithSpanKind(trace.SpanKindInternal))
 	defer span.End()
 	span.AddEvent("service.links.redirect.request_received")
 

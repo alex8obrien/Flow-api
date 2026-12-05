@@ -18,6 +18,7 @@ const (
 	JwksURL          = "JWKS_URL"
 	JwtSigningMethod = "JWT_SIGNING_METHOD"
 	JwtAudience      = "JWT_AUDIENCE"
+	OtlpEndpoint     = "OTLP_ENDPOINT"
 )
 
 const errMessage = "missing environment variable %s"
@@ -29,35 +30,38 @@ func InitEnv(path string) error {
 		return fmt.Errorf("failed to load environment file. path: %s. error: %w", path, err)
 	}
 
-	if os.Getenv(Address) == "" {
+	if GetEnv(Address) == "" {
 		return fmt.Errorf(errMessage, Address)
 	}
-	if os.Getenv(CertFile) == "" {
+	if GetEnv(CertFile) == "" {
 		return fmt.Errorf(errMessage, CertFile)
 	}
-	if os.Getenv(KeyFile) == "" {
+	if GetEnv(KeyFile) == "" {
 		return fmt.Errorf(errMessage, KeyFile)
 	}
-	if os.Getenv(AllowOrigins) == "" {
+	if GetEnv(AllowOrigins) == "" {
 		return fmt.Errorf(errMessage, AllowOrigins)
 	}
-	if os.Getenv(Dsn) == "" {
+	if GetEnv(Dsn) == "" {
 		return fmt.Errorf(errMessage, Dsn)
 	}
-	if os.Getenv(ApplicationName) == "" {
+	if GetEnv(ApplicationName) == "" {
 		return fmt.Errorf(errMessage, ApplicationName)
 	}
-	if os.Getenv(JwtIssuerURL) == "" {
+	if GetEnv(JwtIssuerURL) == "" {
 		return fmt.Errorf(errMessage, JwtIssuerURL)
 	}
-	if os.Getenv(JwksURL) == "" {
+	if GetEnv(JwksURL) == "" {
 		return fmt.Errorf(errMessage, JwksURL)
 	}
-	if os.Getenv(JwtSigningMethod) == "" {
+	if GetEnv(JwtSigningMethod) == "" {
 		return fmt.Errorf(errMessage, JwtSigningMethod)
 	}
-	if os.Getenv(JwtAudience) == "" {
+	if GetEnv(JwtAudience) == "" {
 		return fmt.Errorf(errMessage, JwtAudience)
+	}
+	if GetEnv(OtlpEndpoint) == "" {
+		return fmt.Errorf(errMessage, OtlpEndpoint)
 	}
 
 	return nil

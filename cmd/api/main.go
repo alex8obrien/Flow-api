@@ -44,7 +44,7 @@ func run() error {
 	defer stop()
 
 	// Create OTEL Exporters
-	tExp, err := trace.NewHTTPExporter(ctx, "")
+	tExp, err := trace.NewHTTPExporter(ctx, os.Getenv(environment.OtlpEndpoint))
 	if err != nil {
 		return fmt.Errorf("failed to create trace exporter: %w", err)
 	}

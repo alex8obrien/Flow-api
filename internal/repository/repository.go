@@ -19,11 +19,11 @@ type LinkRepository struct {
 
 const pingTimeout = 2 * time.Second
 
-func NewLinkRepository(db DB, tracer trace.Tracer) LinkRepository {
-	return LinkRepository{db: db, tracer: tracer}
+func NewLinkRepository(db DB, tracer trace.Tracer) *LinkRepository {
+	return &LinkRepository{db: db, tracer: tracer}
 }
 
-func (r LinkRepository) Ping(ctx context.Context) error {
+func (r *LinkRepository) Ping(ctx context.Context) error {
 	ctx, span := r.tracer.Start(ctx, "db.links.ping",
 		trace.WithAttributes(
 			attribute.String("db.system", "postgresql"),
@@ -50,7 +50,7 @@ func (r LinkRepository) Ping(ctx context.Context) error {
 	return nil
 }
 
-func (r LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain.Link, error) {
+func (r *LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain.Link, error) {
 	ctx, span := r.tracer.Start(ctx, "db.links.insert_link",
 		trace.WithAttributes(
 			attribute.String("db.system", "postgresql"),
@@ -86,7 +86,7 @@ func (r LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain.
 	return link, nil
 }
 
-func (r LinkRepository) FindByShortCode(ctx context.Context, shortCode string) (*domain.Link, error) {
+func (r *LinkRepository) FindByShortCode(ctx context.Context, shortCode string) (*domain.Link, error) {
 	ctx, span := r.tracer.Start(ctx, "db.links.find_link",
 		trace.WithAttributes(
 			attribute.String("db.system", "postgresql"),
