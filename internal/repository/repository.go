@@ -2,13 +2,17 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"time"
 	"uuid"
 
+	"github.com/alex8obrien/flow/internal/apperrors"
 	"github.com/alex8obrien/flow/internal/domain"
 
+	"github.com/jackc/pgx/v5"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	semconv "go.opentelemetry.io/otel/semconv/v1.37.0"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -25,41 +29,38 @@ func NewLinkRepository(db DB, tracer trace.Tracer) *LinkRepository {
 
 func (r *LinkRepository) Ping(ctx context.Context) error {
 	ctx, span := r.tracer.Start(ctx, "db.links.ping",
+		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(
-			attribute.String("db.system", "postgresql"),
-			attribute.String("db.operation", "PING"),
+			semconv.DBSystemNamePostgreSQL,
+			semconv.DBOperationName("PING"),
 		),
 	)
 	defer span.End()
-	span.AddEvent("db.links.ping.query_start")
 
 	c, cancel := context.WithTimeout(ctx, pingTimeout)
 	defer cancel()
 
-	err := r.db.Ping(c)
-	if err != nil {
+	if err := r.db.Ping(c); err != nil {
+		err = apperrors.Wrap(apperrors.ErrUnavailable, err, "database unavailable")
 		span.RecordError(err)
-		span.AddEvent("db.links.ping.query_failed")
-		span.SetStatus(codes.Error, "ping failed")
+		span.SetStatus(codes.Error, err.Error())
 		return err
 	}
-
-	span.SetStatus(codes.Ok, "ping completed")
-	span.AddEvent("db.links.ping.query_completed")
 
 	return nil
 }
 
 func (r *LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain.Link, error) {
 	ctx, span := r.tracer.Start(ctx, "db.links.insert_link",
+		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(
-			attribute.String("db.system", "postgresql"),
-			attribute.String("db.operation", "INSERT"),
-			attribute.String("db.sql.table", "links"),
+			semconv.DBSystemNamePostgreSQL,
+			semconv.DBOperationName("INSERT"),
+			semconv.DBCollectionName("links"),
+			semconv.DBQuerySummary("INSERT links"),
 		),
 	)
 	defer span.End()
-	span.AddEvent("db.links.insert_link.query_start")
 
 	var id uuid.UUID
 	var clicks int
@@ -68,8 +69,8 @@ func (r *LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain
 	err := r.db.QueryRow(ctx, "INSERT INTO links (short_code, destination_url, display_name, description) VALUES ($1, $2, $3, $4) RETURNING id, clicks, created_at;", link.ShortCode, link.DestinationURL, link.DisplayName, link.Description).
 		Scan(&id, &clicks, &createdAt)
 	if err != nil {
+		err = apperrors.Wrap(apperrors.ErrInternal, err, "link insertion failed")
 		span.RecordError(err)
-		span.AddEvent("db.links.insert_link.query_failed")
 		span.SetStatus(codes.Error, "insert query failed")
 		return nil, err
 	}
@@ -80,23 +81,20 @@ func (r *LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain
 	link.CreatedAt = createdAt
 
 	span.SetAttributes(attribute.String("link.id", link.ID.String()))
-	span.SetStatus(codes.Ok, "insert completed")
-	span.AddEvent("db.links.insert_link.query_completed")
-
 	return link, nil
 }
 
 func (r *LinkRepository) FindByShortCode(ctx context.Context, shortCode string) (*domain.Link, error) {
 	ctx, span := r.tracer.Start(ctx, "db.links.find_link",
+		trace.WithSpanKind(trace.SpanKindClient),
 		trace.WithAttributes(
-			attribute.String("db.system", "postgresql"),
-			attribute.String("db.operation", "SELECT"),
-			attribute.String("db.sql.table", "links"),
-			attribute.String("db.links.short_code", shortCode),
+			semconv.DBSystemNamePostgreSQL,
+			semconv.DBOperationName("UPDATE"),
+			semconv.DBCollectionName("links"),
+			semconv.DBQuerySummary("UPDATE links"),
 		),
 	)
 	defer span.End()
-	span.AddEvent("db.links.find_link.query_start")
 
 	var id uuid.UUID
 	var destinationURL string
@@ -107,15 +105,16 @@ func (r *LinkRepository) FindByShortCode(ctx context.Context, shortCode string) 
 		shortCode,
 	).Scan(&id, &destinationURL)
 	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = apperrors.Wrap(apperrors.ErrNotFound, err, "link not found")
+		} else {
+			err = apperrors.Wrap(apperrors.ErrInternal, err, "find link query failed")
+		}
 		span.RecordError(err)
-		span.AddEvent("db.links.find_link.query_failed")
-		span.SetStatus(codes.Error, "insert query failed")
+		span.SetStatus(codes.Error, err.Error())
 		return nil, err
 	}
 
 	span.SetAttributes(attribute.String("link.id", id.String()))
-	span.SetStatus(codes.Ok, "find link completed")
-	span.AddEvent("db.links.find_link.query_completed")
-
 	return &domain.Link{ID: id, DestinationURL: destinationURL}, nil
 }

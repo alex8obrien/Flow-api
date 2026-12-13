@@ -8,6 +8,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 func (ctrl *LinkController) Livez(c *echo.Context) error {
@@ -15,14 +16,17 @@ func (ctrl *LinkController) Livez(c *echo.Context) error {
 }
 
 func (ctrl *LinkController) Readyz(c *echo.Context) error {
-	ctx, span := ctrl.tracer.Start(c.Request().Context(), "controller.links.readyz")
+	ctx, span := ctrl.tracer.Start(
+		c.Request().Context(),
+		"controller.links.readyz",
+		trace.WithSpanKind(trace.SpanKindInternal),
+	)
 	defer span.End()
-	span.AddEvent("controller.links.readyz.request_received")
 
 	r := ctrl.srv.Health(ctx)
-
-	// Define response
 	code := http.StatusOK
+
+	// Convert app status to http status code
 	if r.Overall() != domain.OK {
 		code = http.StatusServiceUnavailable
 	}
@@ -32,33 +36,30 @@ func (ctrl *LinkController) Readyz(c *echo.Context) error {
 }
 
 func (ctrl *LinkController) Create(c *echo.Context) error {
-	ctx, span := ctrl.tracer.Start(c.Request().Context(), "controller.links.create")
+	ctx, span := ctrl.tracer.Start(
+		c.Request().Context(),
+		"controller.links.create",
+		trace.WithSpanKind(trace.SpanKindInternal),
+	)
 	defer span.End()
-	span.AddEvent("controller.links.create.request_received")
 
 	var dto CreateLinkDTO
 	if err := c.Bind(&dto); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "bind failed")
-		span.AddEvent("controller.links.create.bind_failed")
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
-
-	span.AddEvent("controller.links.create.bind_succeeded")
 
 	if err := c.Validate(&dto); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "validate failed")
-		span.AddEvent("controller.links.create.validate_failed")
 		return err
 	}
 
-	span.AddEvent("controller.links.create.validate_succeeded")
 	link, err := ctrl.srv.Create(ctx, dto.DestinationURL, dto.DisplayName, dto.Description)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create failed")
-		span.AddEvent("controller.links.create.create_failed")
 		return err
 	}
 
@@ -69,20 +70,22 @@ func (ctrl *LinkController) Create(c *echo.Context) error {
 }
 
 func (ctrl *LinkController) Redirect(c *echo.Context) error {
-	ctx, span := ctrl.tracer.Start(c.Request().Context(), "controller.links.redirect")
+	ctx, span := ctrl.tracer.Start(
+		c.Request().Context(),
+		"controller.links.redirect",
+		trace.WithSpanKind(trace.SpanKindInternal),
+	)
 	defer span.End()
-	span.AddEvent("controller.links.redirect.request_received")
 
 	id := c.Param("id")
 	link, err := ctrl.srv.Redirect(ctx, id)
 	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "redirect failed")
-		span.AddEvent("controller.links.redirect.redirect_failed")
 		return err
 	}
 
 	span.SetStatus(codes.Ok, "redirect started")
 	span.AddEvent("controller.links.redirect.completed")
-	return c.Redirect(http.StatusMovedPermanently, link.String())
+	return c.Redirect(http.StatusTemporaryRedirect, link.String())
 }

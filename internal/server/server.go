@@ -52,6 +52,7 @@ func InitServer(cfg Config) *echo.Echo {
 		AllowMethods: []string{http.MethodOptions, http.MethodGet, http.MethodPost},
 		MaxAge:       accessControlMaxAge,
 	}))
+	e.HTTPErrorHandler = NewErrorHandler
 	e.Use(middleware.BodyLimit(bodyLimit)) // 2MB body limit
 	e.Use(middleware.Gzip())
 

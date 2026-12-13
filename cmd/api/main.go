@@ -17,8 +17,7 @@ import (
 	"github.com/alex8obrien/flow/internal/repository"
 	"github.com/alex8obrien/flow/internal/server"
 	"github.com/alex8obrien/flow/internal/service"
-	"github.com/alex8obrien/flow/internal/telemetry/otel"
-	"github.com/alex8obrien/flow/internal/telemetry/trace"
+	"github.com/alex8obrien/flow/internal/telemetry"
 )
 
 const timeout = 5 * time.Second
@@ -43,14 +42,11 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
-	// Create OTEL Exporters
-	tExp, err := trace.NewHTTPExporter(ctx, os.Getenv(environment.OtlpEndpoint))
+	// Setup Open Telemetry
+	otelCfg, err := telemetry.Initialise(ctx, os.Getenv(environment.OtlpEndpoint))
 	if err != nil {
-		return fmt.Errorf("failed to create trace exporter: %w", err)
+		return fmt.Errorf("failed to initialise open telemetry: %w", err)
 	}
-
-	// Setup OTEL Providers
-	otelCfg := otel.Initialise(os.Getenv(environment.ApplicationName), tExp)
 	defer func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), timeout)
 		defer cancel()
@@ -84,7 +80,7 @@ func run() error {
 	c := controller.NewController(s, otelCfg.Tracer("link-controller"), server.AuthMiddleware(verifier))
 	srv := server.Config{
 		OtelMiddleware: server.TelemetryMiddleware(
-			server.NewEchoOtelConfig(otelCfg.ApplicationName, otelCfg.TracerProvider, otelCfg.Propagator),
+			server.NewEchoOtelConfig(otelCfg.TracerProvider),
 		),
 		Address:  os.Getenv(environment.Address),
 		Origins:  []string{os.Getenv(environment.AllowOrigins)},
