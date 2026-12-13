@@ -21,6 +21,14 @@ type Error struct {
 	Message string
 }
 
+func New(err ApplicationError, message string) *Error {
+	return &Error{
+		AppErr:  err,
+		Cause:   ErrInternal,
+		Message: message,
+	}
+}
+
 func (e *Error) Error() string { return e.Message }
 
 func (e *Error) Unwrap() error { return e.Cause }
@@ -29,14 +37,6 @@ func Wrap(appErr ApplicationError, cause error, message string) *Error {
 	return &Error{
 		AppErr:  appErr,
 		Cause:   cause,
-		Message: message,
-	}
-}
-
-func New(err ApplicationError, message string) *Error {
-	return &Error{
-		AppErr:  err,
-		Cause:   ErrInternal,
 		Message: message,
 	}
 }
