@@ -3,10 +3,11 @@ package util
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"fmt"
 	"net/url"
 	"path"
 	"strings"
+
+	"github.com/alex8obrien/flow/internal/apperrors"
 
 	"github.com/alex8obrien/base62"
 )
@@ -86,18 +87,32 @@ func CanonicaliseURL(rawURL string) (string, error) {
 func ValidateAndParseURL(rawURL string) (*url.URL, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return nil, fmt.Errorf("invalid URL: %w", err)
+		return nil, apperrors.New(apperrors.ErrInvalid, "Invalid URL provided")
 	}
 
-	if u.Scheme != "https" {
-		return nil, fmt.Errorf("URL must use HTTPS. URL: %s", rawURL)
+	if !strings.EqualFold(u.Scheme, "https") && !strings.EqualFold(u.Scheme, "http") {
+		return nil, apperrors.New(apperrors.ErrInvalid, "Incorrect URL scheme provided")
 	}
 
 	if u.Host == "" {
-		return nil, fmt.Errorf("URL must contain a host. URL: %s", rawURL)
+		return nil, apperrors.New(apperrors.ErrInvalid, "Invalid URL missing host")
 	}
 
 	return u, nil
+}
+
+// ValidateHTTPSURL validates that rawURL is an absolute HTTPS URL.
+func ValidateHTTPSURL(rawURL string) error {
+	u, err := ValidateAndParseURL(rawURL)
+	if err != nil {
+		return err
+	}
+
+	if !strings.EqualFold(u.Scheme, "https") {
+		return apperrors.New(apperrors.ErrInvalid, "url must use https")
+	}
+
+	return nil
 }
 
 func ValidateURL(rawURL string) error {

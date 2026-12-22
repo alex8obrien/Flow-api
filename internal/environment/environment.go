@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/alex8obrien/flow/internal/util"
+
 	"github.com/joho/godotenv"
 )
 
@@ -62,6 +64,12 @@ func InitEnv(path string) error {
 	}
 	if GetEnv(OtlpEndpoint) == "" {
 		return fmt.Errorf(errMessage, OtlpEndpoint)
+	}
+
+	for _, key := range []string{JwtIssuerURL, JwksURL, JwtAudience} {
+		if err := util.ValidateHTTPSURL(GetEnv(key)); err != nil {
+			return fmt.Errorf("invalid environment variable %s: %w", key, err)
+		}
 	}
 
 	return nil

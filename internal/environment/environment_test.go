@@ -3,6 +3,7 @@ package environment_test
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -28,6 +29,10 @@ var requiredEnvironmentKeys = []string{
 }
 
 func createEnvFile(t *testing.T, omit string) string {
+	return createEnvFileWithOverrides(t, omit, nil)
+}
+
+func createEnvFileWithOverrides(t *testing.T, omit string, overrides map[string]string) string {
 	t.Helper()
 	values := map[string]string{
 		environment.Address:          ":8080",
@@ -42,6 +47,7 @@ func createEnvFile(t *testing.T, omit string) string {
 		environment.JwtAudience:      "https://api.example.com",
 		environment.OtlpEndpoint:     "https://grafana.example.com",
 	}
+	maps.Copy(values, overrides)
 
 	// Loop through values and write to file
 	var buf bytes.Buffer
@@ -84,6 +90,28 @@ func TestInitEnv_MissingVariables(t *testing.T) {
 
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), key)
+		})
+	}
+}
+
+func TestInitEnv_AuthURLsRequireHTTPS(t *testing.T) {
+	keys := []string{
+		environment.JwtIssuerURL,
+		environment.JwksURL,
+		environment.JwtAudience,
+	}
+
+	for _, key := range keys {
+		t.Run(key, func(t *testing.T) {
+			path := createEnvFileWithOverrides(t, "", map[string]string{
+				key: "http://auth.example.com",
+			})
+
+			err := environment.InitEnv(path)
+
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), key)
+			assert.Contains(t, err.Error(), "https")
 		})
 	}
 }

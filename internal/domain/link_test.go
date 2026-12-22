@@ -25,6 +25,13 @@ func TestNewLink(t *testing.T) {
 	assert.True(t, link.CreatedAt.IsZero())
 }
 
+func TestNewLink_HTTPDestination(t *testing.T) {
+	link, err := domain.NewLink("http://example.com/", "Example", "")
+
+	require.NoError(t, err)
+	assert.Equal(t, "http://example.com", link.DestinationURL)
+}
+
 func TestNewLink_InvalidDestinationURLs(t *testing.T) {
 	tests := []struct {
 		name string
@@ -32,7 +39,7 @@ func TestNewLink_InvalidDestinationURLs(t *testing.T) {
 	}{
 		{name: "empty", url: ""},
 		{name: "missing host", url: "https://"},
-		{name: "HTTP is not allowed", url: "http://example.com"},
+		{name: "FTP is not allowed", url: "ftp://example.com"},
 		{name: "relative URL", url: "/example"},
 	}
 

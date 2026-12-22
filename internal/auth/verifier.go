@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 
+	"github.com/alex8obrien/flow/internal/apperrors"
 	"github.com/alex8obrien/flow/internal/util"
 
 	"github.com/MicahParks/keyfunc/v3"
@@ -37,15 +37,15 @@ type Verifier struct {
 
 func NewLocalResolver(cfg LocalConfig) (*Verifier, error) {
 	// Validate input
-	if err := util.ValidateURL(cfg.IssuerURL); err != nil {
-		return nil, fmt.Errorf("invalid issuer URL: %w", err)
+	if err := util.ValidateHTTPSURL(cfg.IssuerURL); err != nil {
+		return nil, apperrors.Wrap(apperrors.ErrInternal, err, "invalid issuer URL")
 	}
-	if err := util.ValidateURL(cfg.AudienceURL); err != nil {
-		return nil, fmt.Errorf("invalid audience URL: %w", err)
+	if err := util.ValidateHTTPSURL(cfg.AudienceURL); err != nil {
+		return nil, apperrors.Wrap(apperrors.ErrInternal, err, "invalid audience URL")
 	}
 	keys, err := keyfunc.NewJWKSetJSON(cfg.RawJWK)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create JWK: %w", err)
+		return nil, apperrors.Wrap(apperrors.ErrInternal, err, "failed to create JWK")
 	}
 
 	return &Verifier{
@@ -58,18 +58,18 @@ func NewLocalResolver(cfg LocalConfig) (*Verifier, error) {
 
 func NewRemoteVerifier(ctx context.Context, cfg RemoteConfig) (*Verifier, error) {
 	// Validate input
-	if err := util.ValidateURL(cfg.IssuerURL); err != nil {
-		return nil, fmt.Errorf("invalid issuer URL: %w", err)
+	if err := util.ValidateHTTPSURL(cfg.IssuerURL); err != nil {
+		return nil, apperrors.Wrap(apperrors.ErrInternal, err, "invalid issuer URL")
 	}
-	if err := util.ValidateURL(cfg.JwksURL); err != nil {
-		return nil, fmt.Errorf("invalid JWKS URL: %w", err)
+	if err := util.ValidateHTTPSURL(cfg.JwksURL); err != nil {
+		return nil, apperrors.Wrap(apperrors.ErrInternal, err, "invalid JWK URL")
 	}
-	if err := util.ValidateURL(cfg.AudienceURL); err != nil {
-		return nil, fmt.Errorf("invalid audience URL: %w", err)
+	if err := util.ValidateHTTPSURL(cfg.AudienceURL); err != nil {
+		return nil, apperrors.Wrap(apperrors.ErrInternal, err, "invalid audience URL")
 	}
 	keys, err := keyfunc.NewDefaultCtx(ctx, []string{cfg.JwksURL})
 	if err != nil {
-		return nil, fmt.Errorf("failed to create JWK: %w", err)
+		return nil, apperrors.Wrap(apperrors.ErrInternal, err, "failed to create JWK")
 	}
 
 	return &Verifier{
