@@ -24,12 +24,15 @@ type Error struct {
 func New(err ApplicationError, message string) *Error {
 	return &Error{
 		AppErr:  err,
-		Cause:   ErrInternal,
 		Message: message,
 	}
 }
 
 func (e *Error) Error() string { return e.Message }
+
+func (e *Error) Is(target error) bool {
+	return e != nil && errors.Is(e.AppErr, target)
+}
 
 func (e *Error) Unwrap() error { return e.Cause }
 
