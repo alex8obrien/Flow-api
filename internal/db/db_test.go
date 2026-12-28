@@ -1,6 +1,7 @@
 package db_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/alex8obrien/flow/internal/db"
@@ -8,13 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-func TestNewPool(t *testing.T) {
-	pool, err := db.NewPool(t.Context(), "postgresql://example.com:5432/postgres?user=postgres&password=postgres")
-	require.NoError(t, err)
-	require.NotNil(t, pool)
-	t.Cleanup(pool.Close)
-}
 
 func TestNewPool_InvalidDsn(t *testing.T) {
 	tests := []struct {
@@ -33,4 +27,15 @@ func TestNewPool_InvalidDsn(t *testing.T) {
 			assert.Nil(t, pool)
 		})
 	}
+}
+
+func TestNewPool_CanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	pool, err := db.NewPool(ctx, "postgresql://postgres:postgres@127.0.0.1:1/postgres")
+
+	require.Error(t, err)
+	require.ErrorIs(t, err, context.Canceled)
+	assert.Nil(t, pool)
 }

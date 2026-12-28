@@ -6,11 +6,13 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/alex8obrien/flow/internal/apperrors"
 	"github.com/alex8obrien/flow/internal/util"
 )
 
 type Link struct {
 	ID             uuid.UUID
+	UserID         uuid.UUID
 	ShortCode      string
 	DestinationURL string
 	Clicks         int
@@ -27,7 +29,7 @@ var (
 	ErrInvalidDisplayName    = errors.New("invalid display name")
 )
 
-func NewLink(destinationURL, displayName, description string) (*Link, error) {
+func NewLink(userID uuid.UUID, destinationURL, displayName, description string) (*Link, error) {
 	// Validate destination URL
 	url, err := util.CanonicaliseURL(destinationURL)
 	if err != nil {
@@ -36,7 +38,12 @@ func NewLink(destinationURL, displayName, description string) (*Link, error) {
 
 	// Check for display name
 	if displayName == "" {
-		return nil, ErrInvalidDisplayName
+		return nil, apperrors.Wrap(apperrors.ErrInvalid, ErrInvalidDisplayName, ErrInvalidDisplayName.Error())
+	}
+
+	// Check userID
+	if userID == uuid.Nil() {
+		return nil, apperrors.New(apperrors.ErrInvalid, "user ID was empty")
 	}
 
 	// Generate short code
@@ -47,6 +54,7 @@ func NewLink(destinationURL, displayName, description string) (*Link, error) {
 
 	return &Link{
 		ID:             uuid.Nil(),
+		UserID:         userID,
 		ShortCode:      code,
 		DestinationURL: url,
 		DisplayName:    displayName,

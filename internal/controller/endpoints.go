@@ -2,12 +2,13 @@ package controller
 
 import (
 	"net/http"
+	"uuid"
 
 	"github.com/alex8obrien/flow/internal/domain"
+	"github.com/alex8obrien/flow/internal/server"
 
 	"github.com/labstack/echo/v5"
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 )
 
@@ -43,29 +44,28 @@ func (ctrl *LinkController) Create(c *echo.Context) error {
 	)
 	defer span.End()
 
-	var dto CreateLinkDTO
+	var dto CreateLinkDTO // TODO: Should it raise a new HTTP Error here or just return `err`
 	if err := c.Bind(&dto); err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "bind failed")
 		return echo.NewHTTPError(http.StatusBadRequest, "invalid request body")
 	}
 
+	// Validate data from body
 	if err := c.Validate(&dto); err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "validate failed")
 		return err
 	}
 
-	link, err := ctrl.srv.Create(ctx, dto.DestinationURL, dto.DisplayName, dto.Description)
+	// Get userID from claims
+	userID, err := echo.ContextGet[uuid.UUID](c, server.UserIDContextKey)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "create failed")
+		return err
+	}
+
+	link, err := ctrl.srv.Create(ctx, userID, dto.DestinationURL, dto.DisplayName, dto.Description)
+	if err != nil {
 		return err
 	}
 
 	span.SetAttributes(attribute.String("link.id", link.ID.String()))
-	span.SetStatus(codes.Ok, "link created")
-	span.AddEvent("controller.links.create.completed")
 	return c.JSON(http.StatusCreated, link)
 }
 
@@ -80,12 +80,8 @@ func (ctrl *LinkController) Redirect(c *echo.Context) error {
 	id := c.Param("id")
 	link, err := ctrl.srv.Redirect(ctx, id)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "redirect failed")
 		return err
 	}
 
-	span.SetStatus(codes.Ok, "redirect started")
-	span.AddEvent("controller.links.redirect.completed")
 	return c.Redirect(http.StatusTemporaryRedirect, link.String())
 }

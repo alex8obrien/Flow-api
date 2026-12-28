@@ -8,6 +8,7 @@ import (
 	"math/big"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/alex8obrien/flow/internal/auth"
 
@@ -54,14 +55,7 @@ func newJwksJSON(t *testing.T, pub *rsa.PublicKey, kid string) json.RawMessage {
 
 // signToken signs a JWT token and returns the complete string.
 func signToken(t *testing.T, key *rsa.PrivateKey, kid string, claims jwt.MapClaims) string {
-	t.Helper()
-	tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
-	tok.Header["kid"] = kid
-	s, err := tok.SignedString(key)
-	if err != nil {
-		t.Fatalf("sign token: %v", err)
-	}
-	return s
+	return signTokenWithMethod(t, key, kid, jwt.SigningMethodRS256, claims)
 }
 
 // signTokenWithMethod signs a JWT token using the requested method.
@@ -82,17 +76,16 @@ func signTokenWithMethod(
 	return s
 }
 
-// accessClaims generates cognito-style access token claims.
-func accessClaims(t *testing.T, exp time.Time) jwt.MapClaims {
+// generateClaims creates the JWT claims payload.
+func generateClaims(t *testing.T) jwt.MapClaims {
 	t.Helper()
 	return jwt.MapClaims{
-		"sub":       "user-123",
-		"iss":       issuer,
-		"token_use": "access",
-		"client_id": "test-client-id",
-		"iat":       time.Now().Add(-time.Minute).Unix(),
-		"exp":       exp.Unix(),
-		"aud":       audience,
+		"sub": uuid.NewV7().String(),
+		"iss": issuer,
+		"iat": time.Now().Add(-time.Minute).Unix(),
+		"exp": time.Now().Add(time.Hour).Unix(),
+		"aud": audience,
+		"jti": uuid.NewV4().String(),
 	}
 }
 
@@ -103,29 +96,30 @@ func TestVerify(t *testing.T) {
 	jwks := newJwksJSON(t, &goodKey.PublicKey, kid)
 
 	// Generate different sets of claims
-	validClaims := accessClaims(t, time.Now().Add(time.Hour))
+	validClaims := generateClaims(t)
 
-	expiredClaims := accessClaims(t, time.Now().Add(-time.Hour))
+	expiredClaims := generateClaims(t)
+	expiredClaims["exp"] = time.Now().Add(-time.Minute).Unix()
 
-	wrongIssuerClaims := accessClaims(t, time.Now().Add(time.Hour))
+	wrongIssuerClaims := generateClaims(t)
 	wrongIssuerClaims["iss"] = "https://wrong.example.com"
 
-	wrongAudienceClaims := accessClaims(t, time.Now().Add(time.Hour))
+	wrongAudienceClaims := generateClaims(t)
 	wrongAudienceClaims["aud"] = "https://wrong.example.com"
 
-	missingSubClaims := accessClaims(t, time.Now().Add(time.Hour))
+	missingSubClaims := generateClaims(t)
 	delete(missingSubClaims, "sub")
 
-	missingExpClaims := accessClaims(t, time.Now().Add(time.Hour))
+	missingExpClaims := generateClaims(t)
 	delete(missingExpClaims, "exp")
 
-	missingIatClaims := accessClaims(t, time.Now().Add(time.Hour))
+	missingIatClaims := generateClaims(t)
 	delete(missingIatClaims, "iat")
 
-	futureIatClaims := accessClaims(t, time.Now().Add(time.Hour))
+	futureIatClaims := generateClaims(t)
 	futureIatClaims["iat"] = time.Now().Add(time.Hour).Unix()
 
-	malformedExpClaims := accessClaims(t, time.Now().Add(time.Hour))
+	malformedExpClaims := generateClaims(t)
 	malformedExpClaims["exp"] = "not-a-timestamp"
 
 	// Define different tests
@@ -145,12 +139,12 @@ func TestVerify(t *testing.T) {
 		{"missing issued at", signToken(t, goodKey, kid, missingIatClaims), true},
 		{"future issued at", signToken(t, goodKey, kid, futureIatClaims), true},
 		{"malformed expiration", signToken(t, goodKey, kid, malformedExpClaims), true},
-		{"signed by wrong key", signToken(t, otherKey, kid, accessClaims(t, time.Now().Add(time.Hour))), true},
-		{"unknown kid", signToken(t, goodKey, "nope", accessClaims(t, time.Now().Add(time.Hour))), true},
-		{"missing kid", signToken(t, goodKey, "", accessClaims(t, time.Now().Add(time.Hour))), true},
+		{"signed by wrong key", signToken(t, otherKey, kid, generateClaims(t)), true},
+		{"unknown kid", signToken(t, goodKey, "nope", generateClaims(t)), true},
+		{"missing kid", signToken(t, goodKey, "", generateClaims(t)), true},
 		{
 			"unsupported signing method",
-			signTokenWithMethod(t, goodKey, kid, jwt.SigningMethodRS512, accessClaims(t, time.Now().Add(time.Hour))),
+			signTokenWithMethod(t, goodKey, kid, jwt.SigningMethodRS512, generateClaims(t)),
 			true,
 		},
 	}
@@ -185,16 +179,25 @@ func TestVerifyReturnsClaims(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	token := signToken(t, key, kid, accessClaims(t, time.Now().Add(time.Hour)))
+	expected := map[string]any{
+		"sub": uuid.NewV7().String(),
+		"iss": issuer,
+		"iat": jwt.NewNumericDate(time.Now().Add(-time.Minute)),
+		"exp": jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		"aud": jwt.ClaimStrings{audience},
+		"jti": uuid.NewV4().String(),
+	}
+	token := signToken(t, key, kid, expected)
 	claims, err := r.Verify(t.Context(), token)
 
 	require.NoError(t, err)
 	require.NotNil(t, claims)
-	assert.Equal(t, "user-123", claims.Subject)
-	assert.Equal(t, issuer, claims.Issuer)
-	assert.Equal(t, "access", claims.TokenUse)
-	assert.Equal(t, "test-client-id", claims.ClientID)
-	assert.Contains(t, claims.Audience, audience)
+	assert.Equal(t, expected["sub"], claims.Subject)
+	assert.Equal(t, expected["iss"], claims.Issuer)
+	assert.Equal(t, expected["iat"], claims.IssuedAt)
+	assert.Equal(t, expected["exp"], claims.ExpiresAt)
+	assert.Equal(t, expected["aud"], claims.Audience)
+	assert.Equal(t, expected["jti"], claims.ID)
 }
 
 func TestNewLocalResolverRequiresHTTPSURLs(t *testing.T) {

@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"testing"
+	"uuid"
 
 	"github.com/alex8obrien/flow/internal/controller"
 	"github.com/alex8obrien/flow/internal/domain"
@@ -19,13 +20,20 @@ import (
 )
 
 var e *echo.Echo
+var b *echo.Echo
 
 func TestMain(m *testing.M) {
 	e = echo.New()
+	b = echo.New()
 	e.Validator = server.NewCustomValidator()
 	tracer := noop.NewTracerProvider().Tracer("controller_test")
-	controller := controller.NewController(NewMockService(), tracer, testAuthMiddleware)
-	controller.Routes(e)
+
+	c1 := controller.NewController(NewMockService(), tracer, testAuthMiddleware)
+	c1.Routes(e)
+
+	c2 := controller.NewController(NewBadMockService(), tracer, testAuthMiddleware)
+	c2.Routes(b)
+
 	os.Exit(m.Run())
 }
 
@@ -34,18 +42,9 @@ func testAuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
 		if c.Request().Header.Get(echo.HeaderAuthorization) != "Bearer test-token" {
 			return echo.NewHTTPError(http.StatusUnauthorized, "unauthorized")
 		}
+		c.Set(server.UserIDContextKey, uuid.NewV7())
 		return next(c)
 	}
-}
-
-func newReadyzTestEcho(readyz *domain.Readyz) *echo.Echo {
-	testEcho := echo.New()
-	controller.NewController(
-		&MockService{readyz: readyz},
-		noop.NewTracerProvider().Tracer("controller_test"),
-		testAuthMiddleware,
-	).Routes(testEcho)
-	return testEcho
 }
 
 func TestLivezEndpoint(t *testing.T) {
@@ -76,25 +75,21 @@ func TestLivezEndpoint(t *testing.T) {
 func TestReadyzEndpoint(t *testing.T) {
 	tests := []struct {
 		name               string
-		readyz             *domain.Readyz
+		errorExpected      bool
 		expectedStatusCode int
 		expectedOverall    string
 		expectedDB         string
 	}{
 		{
-			name: "healthy",
-			readyz: func() *domain.Readyz {
-				r := domain.NewReadyz()
-				r.DBChecked()
-				return r
-			}(),
+			name:               "healthy",
+			errorExpected:      false,
 			expectedStatusCode: http.StatusOK,
 			expectedOverall:    "ok",
 			expectedDB:         "ok",
 		},
 		{
 			name:               "database unavailable",
-			readyz:             domain.NewReadyz(),
+			errorExpected:      true,
 			expectedStatusCode: http.StatusServiceUnavailable,
 			expectedOverall:    "down",
 			expectedDB:         "down",
@@ -105,7 +100,12 @@ func TestReadyzEndpoint(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, "/readyz", nil)
 			rec := httptest.NewRecorder()
-			newReadyzTestEcho(test.readyz).ServeHTTP(rec, req)
+
+			if !test.errorExpected {
+				e.ServeHTTP(rec, req)
+			} else {
+				b.ServeHTTP(rec, req)
+			}
 
 			assert.Equal(t, test.expectedStatusCode, rec.Code)
 			assert.Equal(t, echo.MIMEApplicationJSON, rec.Header().Get(echo.HeaderContentType))

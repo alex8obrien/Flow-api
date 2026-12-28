@@ -12,7 +12,10 @@ type CustomValidator struct {
 }
 
 func NewCustomValidator() *CustomValidator {
-	return &CustomValidator{validator: validator.New()}
+	v := validator.New(validator.WithRequiredStructEnabled())
+	return &CustomValidator{
+		validator: v,
+	}
 }
 
 func (cv *CustomValidator) Validate(i any) error {

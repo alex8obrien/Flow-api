@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"net/url"
+	"uuid"
 
 	"github.com/alex8obrien/flow/internal/apperrors"
 	"github.com/alex8obrien/flow/internal/domain"
@@ -39,28 +40,23 @@ func (srv *LinkService) Health(ctx context.Context) *domain.Readyz {
 
 func (srv *LinkService) Create(
 	ctx context.Context,
+	userID uuid.UUID,
 	destinationURL, displayName, description string,
 ) (*domain.Link, error) {
 	ctx, span := srv.tracer.Start(ctx, "links.create", trace.WithSpanKind(trace.SpanKindInternal))
 	defer span.End()
 
 	// Build Link
-	link, err := domain.NewLink(destinationURL, displayName, description)
+	link, err := domain.NewLink(userID, destinationURL, displayName, description)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, err.Error())
 		return nil, err
 	}
 
 	link, err = srv.repo.Insert(ctx, link)
 	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "repository insert failed")
 		return nil, err
 	}
 
-	span.SetAttributes(attribute.String("link.id", link.ID.String()))
-	span.SetStatus(codes.Ok, "link created")
 	return link, nil
 }
 

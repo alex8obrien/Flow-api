@@ -66,7 +66,7 @@ func (r *LinkRepository) Insert(ctx context.Context, link *domain.Link) (*domain
 	var clicks int
 	var createdAt time.Time
 
-	err := r.db.QueryRow(ctx, "INSERT INTO links (short_code, destination_url, display_name, description) VALUES ($1, $2, $3, $4) RETURNING id, clicks, created_at;", link.ShortCode, link.DestinationURL, link.DisplayName, link.Description).
+	err := r.db.QueryRow(ctx, "INSERT INTO links (user_id, short_code, destination_url, display_name, description) VALUES ($1, $2, $3, $4, $5) RETURNING id, clicks, created_at;", link.UserID, link.ShortCode, link.DestinationURL, link.DisplayName, link.Description).
 		Scan(&id, &clicks, &createdAt)
 	if err != nil {
 		err = apperrors.Wrap(apperrors.ErrInternal, err, "link insertion failed")
@@ -117,4 +117,38 @@ func (r *LinkRepository) FindByShortCode(ctx context.Context, shortCode string) 
 
 	span.SetAttributes(attribute.String("link.id", id.String()))
 	return &domain.Link{ID: id, DestinationURL: destinationURL}, nil
+}
+
+func (r *LinkRepository) UserExists(ctx context.Context, authID string) (uuid.UUID, error) {
+	ctx, span := r.tracer.Start(ctx, "db.links.find_user",
+		trace.WithSpanKind(trace.SpanKindClient),
+		trace.WithAttributes(
+			semconv.DBSystemNamePostgreSQL,
+			semconv.DBOperationName("SELECT"),
+			semconv.DBCollectionName("users"),
+			semconv.DBQuerySummary("SELECT users"),
+		),
+	)
+	defer span.End()
+
+	var userID uuid.UUID
+	err := r.db.QueryRow(
+		ctx,
+		"SELECT id FROM users WHERE auth_id = $1 AND deleted_at IS NULL;",
+		authID,
+	).Scan(&userID)
+
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = apperrors.Wrap(apperrors.ErrNotFound, err, "user not found")
+			return uuid.Nil(), err
+		}
+
+		err = apperrors.Wrap(apperrors.ErrInternal, err, "user exists query failed")
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		return uuid.Nil(), err
+	}
+
+	return userID, nil
 }

@@ -70,10 +70,13 @@ func TestInsert(t *testing.T) {
 	require.NoError(t, err)
 	defer pool.Close()
 
+	userID := uuid.NewV7()
+
 	// Setup mock pool
-	query := "INSERT INTO links (short_code, destination_url, display_name, description) VALUES ($1, $2, $3, $4) RETURNING id, clicks, created_at;"
+	query := "INSERT INTO links (user_id, short_code, destination_url, display_name, description) VALUES ($1, $2, $3, $4, $5) RETURNING id, clicks, created_at;"
 	expected := &domain.Link{
 		ID:             uuid.NewV7(),
+		UserID:         userID,
 		ShortCode:      "abcdef",
 		DestinationURL: "https://www.google.com",
 		Clicks:         0,
@@ -83,12 +86,13 @@ func TestInsert(t *testing.T) {
 	}
 
 	pool.ExpectQuery(regexp.QuoteMeta(query)).
-		WithArgs(expected.ShortCode, expected.DestinationURL, expected.DisplayName, expected.Description).
+		WithArgs(expected.UserID, expected.ShortCode, expected.DestinationURL, expected.DisplayName, expected.Description).
 		WillReturnRows(pgxmock.NewRows([]string{"id", "clicks", "created_at"}).AddRow(expected.ID, expected.Clicks, expected.CreatedAt))
 
 	// Perform test
 	repo := repository.NewLinkRepository(pool, noop.NewTracerProvider().Tracer("repository-test"))
 	link, err := repo.Insert(t.Context(), &domain.Link{
+		UserID:         userID,
 		ShortCode:      "abcdef",
 		DestinationURL: "https://www.google.com",
 		DisplayName:    "Google",
@@ -112,14 +116,16 @@ func TestInsert_ContextCancelled(t *testing.T) {
 	cancel()
 
 	// Setup mock pool
-	query := "INSERT INTO links (short_code, destination_url, display_name, description) VALUES ($1, $2, $3, $4) RETURNING id, clicks, created_at;"
+	userID := uuid.NewV7()
+	query := "INSERT INTO links (user_id, short_code, destination_url, display_name, description) VALUES ($1, $2, $3, $4, $5) RETURNING id, clicks, created_at;"
 	pool.ExpectQuery(regexp.QuoteMeta(query)).
-		WithArgs("abcdef", "https://www.google.com", "Google", "Google search engine").
+		WithArgs(userID, "abcdef", "https://www.google.com", "Google", "Google search engine").
 		WillReturnError(context.Canceled)
 
 	// Perform test
 	repo := repository.NewLinkRepository(pool, noop.NewTracerProvider().Tracer("repository-test"))
 	link, err := repo.Insert(ctx, &domain.Link{
+		UserID:         userID,
 		ShortCode:      "abcdef",
 		DestinationURL: "https://www.google.com",
 		DisplayName:    "Google",
@@ -287,4 +293,28 @@ func TestFindByShortCode_TelemetryWithError(t *testing.T) {
 	assert.Contains(t, spans[0].Attributes(), semconv.DBQuerySummary("UPDATE links"))
 	assert.Equal(t, codes.Error, spans[0].Status().Code)
 	assert.NotEmpty(t, spans[0].Status().Description)
+}
+
+func TestUserExists(t *testing.T) {
+	// Create mock pool
+	pool, err := pgxmock.NewPool()
+	require.NoError(t, err)
+	defer pool.Close()
+
+	// Setup mock pool
+	authID := uuid.NewV7()
+	expectedID := uuid.NewV7()
+	pool.ExpectQuery(regexp.QuoteMeta("SELECT id FROM users WHERE auth_id = $1 AND deleted_at IS NULL;")).
+		WithArgs(authID.String()).
+		WillReturnRows(pgxmock.NewRows([]string{"id"}).
+			AddRow(expectedID))
+
+	// Perform test
+	repo := repository.NewLinkRepository(pool, noop.NewTracerProvider().Tracer("repository-test"))
+	userID, err := repo.UserExists(t.Context(), authID.String())
+
+	// Assert expectations
+	require.NoError(t, err)
+	assert.Equal(t, expectedID, userID)
+	require.NoError(t, pool.ExpectationsWereMet())
 }

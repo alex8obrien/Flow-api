@@ -3,6 +3,7 @@ package service_test
 import (
 	"os"
 	"testing"
+	"uuid"
 
 	"github.com/alex8obrien/flow/internal/service"
 
@@ -22,7 +23,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestCreate(t *testing.T) {
-	link, err := srv.Create(t.Context(), "https://example.com", "Example", "Example Description")
+	link, err := srv.Create(t.Context(), uuid.NewV7(), "https://example.com", "Example", "Example Description")
 	require.NoError(t, err)
 	assert.NotNil(t, link)
 }
@@ -50,7 +51,7 @@ func TestCreate_InvalidData(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			link, err := srv.Create(t.Context(), test.destinationURL, test.displayName, test.description)
+			link, err := srv.Create(t.Context(), uuid.NewV7(), test.destinationURL, test.displayName, test.description)
 			require.Error(t, err)
 			assert.Nil(t, link)
 		})
@@ -58,7 +59,7 @@ func TestCreate_InvalidData(t *testing.T) {
 }
 
 func TestCreate_InsertionFailure(t *testing.T) {
-	link, err := srvErr.Create(t.Context(), "https://example.com", "Example", "Example Description")
+	link, err := srvErr.Create(t.Context(), uuid.NewV7(), "https://example.com", "Example", "Example Description")
 	require.Error(t, err)
 	assert.Nil(t, link)
 }

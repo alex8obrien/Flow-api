@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -60,12 +61,9 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("failed to create db pool: %w", err)
 	}
-	if err = pool.Ping(ctx); err != nil {
-		return fmt.Errorf("failed to ping database: %w", err)
-	}
 	defer pool.Close()
 
-	// Setup application controler and server configuration
+	// Create authentication verifier
 	verifier, err := auth.NewRemoteVerifier(ctx, auth.RemoteConfig{
 		IssuerURL:     os.Getenv(environment.JwtIssuerURL),
 		JwksURL:       os.Getenv(environment.JwksURL),
@@ -75,15 +73,24 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("failed to configure authentication: %w", err)
 	}
+
+	// Create application layers and middleware
 	r := repository.NewLinkRepository(pool, otelCfg.Tracer("link-repository"))
+	m := server.NewAuthMiddleware(*r, *verifier)
 	s := service.NewLinkService(r, otelCfg.Tracer("link-service"))
-	c := controller.NewController(s, otelCfg.Tracer("link-controller"), server.AuthMiddleware(verifier))
+	c := controller.NewController(s, otelCfg.Tracer("link-controller"), m.Middleware)
+
+	// Split origins string
+	oAll := os.Getenv(environment.AllowOrigins)
+	o := strings.Split(oAll, " ")
+
+	// Build server config
 	srv := server.Config{
 		OtelMiddleware: server.TelemetryMiddleware(
 			server.NewEchoOtelConfig(otelCfg.TracerProvider),
 		),
 		Address:  os.Getenv(environment.Address),
-		Origins:  []string{os.Getenv(environment.AllowOrigins)},
+		Origins:  o,
 		CertPath: os.Getenv(environment.CertFile),
 		KeyPath:  os.Getenv(environment.KeyFile),
 	}

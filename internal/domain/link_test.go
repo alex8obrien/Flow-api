@@ -2,6 +2,7 @@ package domain_test
 
 import (
 	"testing"
+	"uuid"
 
 	"github.com/alex8obrien/flow/internal/domain"
 
@@ -11,6 +12,7 @@ import (
 
 func TestNewLink(t *testing.T) {
 	link, err := domain.NewLink(
+		uuid.NewV7(),
 		"https://google.com/",
 		"Google",
 		"Search",
@@ -26,7 +28,7 @@ func TestNewLink(t *testing.T) {
 }
 
 func TestNewLink_HTTPDestination(t *testing.T) {
-	link, err := domain.NewLink("http://example.com/", "Example", "")
+	link, err := domain.NewLink(uuid.NewV7(), "http://example.com/", "Example", "Search")
 
 	require.NoError(t, err)
 	assert.Equal(t, "http://example.com", link.DestinationURL)
@@ -45,7 +47,7 @@ func TestNewLink_InvalidDestinationURLs(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			link, err := domain.NewLink(test.url, "Example", "")
+			link, err := domain.NewLink(uuid.NewV7(), test.url, "Example", "")
 
 			require.Error(t, err)
 			assert.Nil(t, link)
