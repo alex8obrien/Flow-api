@@ -9,6 +9,7 @@ bin/
 !.env.example
 *.pem
 main
+*.docker-compose.yml
 
 ### Report ###
 report/
